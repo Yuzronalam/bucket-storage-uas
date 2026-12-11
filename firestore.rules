@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBucketId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 63 && id.matches('^[a-z0-9][a-z0-9-]*[a-z0-9]$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isEmailVerified() &&
+        request.auth.token.email == 'agustoyuzron002@gmail.com';
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'photoURL', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'role', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.photoURL is string && data.photoURL.size() <= 1000 &&
+        data.role in ['admin', 'mahasiswa'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBucket(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'storageClass', 'createdAt', 'createdBy']) &&
+        data.keys().hasOnly(['id', 'name', 'description', 'storageClass', 'createdAt', 'createdBy']) &&
+        isValidBucketId(data.id) &&
+        isValidBucketId(data.name) &&
+        data.id == data.name &&
+        data.description is string && data.description.size() <= 200 &&
+        data.storageClass in ['STANDARD', 'NEARLINE'] &&
+        data.createdAt is timestamp &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['id', 'bucketId', 'parentId', 'name', 'path', 'createdAt', 'createdBy']) &&
+        data.keys().hasOnly(['id', 'bucketId', 'parentId', 'name', 'path', 'createdAt', 'createdBy']) &&
+        isValidId(data.id) &&
+        isValidBucketId(data.bucketId) &&
+        (data.parentId == null || isValidId(data.parentId)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll([
+          'id', 'bucketId', 'folderId', 'name', 'size', 'mimeType',
+          'extension', 'storageMode', 'storagePath', 'status',
+          'createdAt', 'updatedAt', 'uploadedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bucketId', 'folderId', 'name', 'size', 'mimeType',
+          'extension', 'storageMode', 'storagePath', 'status',
+          'createdAt', 'updatedAt', 'uploadedBy'
+        ]) &&
+        isValidId(data.id) &&
+        isValidBucketId(data.bucketId) &&
+        (data.folderId == null || isValidId(data.folderId)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+        data.size is number && data.size >= 0 && data.size <= 26214400 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 150 &&
+        data.extension in ['pdf', 'docx', 'xlsx', 'jpg'] &&
+        data.storageMode in ['firestore', 'indexeddb'] &&
+        (
+          (data.storageMode == 'firestore' && data.size <= 716800) ||
+          (data.storageMode == 'indexeddb' && data.size > 716800)
+        ) &&
+        data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 600 &&
+        data.status == 'Tersimpan' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128;
+    }
+
+    function isValidFileContent(data) {
+      return data.keys().hasAll([
+          'id', 'fileId', 'bucketId', 'mimeType', 'dataUrl', 'createdAt', 'uploadedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'fileId', 'bucketId', 'mimeType', 'dataUrl', 'createdAt', 'uploadedBy'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.fileId) &&
+        data.id == data.fileId &&
+        isValidBucketId(data.bucketId) &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 150 &&
+        data.dataUrl is string && data.dataUrl.size() >= 5 && data.dataUrl.size() <= 1000000 &&
+        data.dataUrl[0:5] == 'data:' &&
+        data.createdAt is timestamp &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128;
+    }
+
+    // Users collection (PII isolated to owner or admin; role immutable by self)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isEmailVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        (
+          incoming().role == 'mahasiswa' ||
+          (incoming().role == 'admin' && isBootstrappedAdminEmail())
+        );
+
+      allow update: if isEmailVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL'])
+          )
+        );
+
+      allow delete: if isEmailVerified() && isAdmin() && isValidId(userId);
+    }
+
+    // Buckets collection (Authenticated users can read; only admin can mutate)
+    match /buckets/{bucketId} {
+      allow get: if isSignedIn() && isValidBucketId(bucketId);
+      allow list: if isSignedIn();
+
+      allow create: if isEmailVerified() &&
+        isValidBucketId(bucketId) &&
+        isValidBucket(incoming()) &&
+        incoming().id == bucketId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if isEmailVerified() &&
+        isValidBucketId(bucketId) &&
+        isValidBucket(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().name == existing().name &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['description', 'storageClass']) &&
+        isAdmin();
+
+      allow delete: if isEmailVerified() && isValidBucketId(bucketId) && isAdmin();
+    }
+
+    // Folders collection (Authenticated users can read; only admin can mutate)
+    match /folders/{folderId} {
+      allow get: if isSignedIn() && isValidId(folderId);
+      allow list: if isSignedIn();
+
+      allow create: if isEmailVerified() &&
+        isValidId(folderId) &&
+        isValidFolder(incoming()) &&
+        incoming().id == folderId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/buckets/$(incoming().bucketId));
+
+      allow update: if isEmailVerified() &&
+        isValidId(folderId) &&
+        isValidFolder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().bucketId == existing().bucketId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'path', 'parentId']) &&
+        isAdmin();
+
+      allow delete: if isEmailVerified() && isValidId(folderId) && isAdmin();
+    }
+
+    // Files metadata collection (Authenticated users can read; only admin can mutate)
+    match /files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if isSignedIn();
+
+      allow create: if isEmailVerified() &&
+        isValidId(fileId) &&
+        isValidFile(incoming()) &&
+        incoming().id == fileId &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/buckets/$(incoming().bucketId));
+
+      allow update: if isEmailVerified() &&
+        isValidId(fileId) &&
+        isValidFile(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().bucketId == existing().bucketId &&
+        incoming().storageMode == existing().storageMode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uploadedBy == existing().uploadedBy &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isEmailVerified() && isValidId(fileId) && isAdmin();
+    }
+
+    // File binary Data URL payloads for <= 700 KB files (targeted get only; no blind list)
+    match /file_contents/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if false;
+
+      allow create: if isEmailVerified() &&
+        isValidId(fileId) &&
+        isValidFileContent(incoming()) &&
+        incoming().id == fileId &&
+        incoming().fileId == fileId &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/buckets/$(incoming().bucketId));
+
+      allow update: if false;
+
+      allow delete: if isEmailVerified() && isValidId(fileId) && isAdmin();
+    }
+  }
+}

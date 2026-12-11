@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Pengguna terautentikasi Google dengan peran RBAC (admin atau mahasiswa).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID Firebase Auth pengguna.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama tampilan pengguna.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email Google pengguna.",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL foto profil Google pengguna.",
+          "maxLength": 1000
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "mahasiswa"],
+          "description": "Peran akses RBAC pengguna."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pendaftaran pertama di Firestore."
+        }
+      },
+      "required": ["uid", "name", "email", "photoURL", "role", "createdAt"]
+    },
+    "Bucket": {
+      "title": "Bucket",
+      "description": "Wadah penyimpanan cloud tingkat atas untuk dokumen institusi pendidikan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik bucket.",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama bucket (huruf kecil, angka, tanda hubung).",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Deskripsi fungsi bucket.",
+          "maxLength": 200
+        },
+        "storageClass": {
+          "type": "string",
+          "enum": ["STANDARD", "NEARLINE"],
+          "description": "Kelas penyimpanan bucket."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembuatan bucket."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID admin pembuat bucket.",
+          "maxLength": 128
+        }
+      },
+      "required": ["id", "name", "description", "storageClass", "createdAt", "createdBy"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Folder bersarang di dalam bucket.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik folder.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "description": "ID bucket induk.",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "ID folder induk atau null jika di root bucket.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama folder.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "path": {
+          "type": "string",
+          "description": "Path hierarki folder di dalam bucket.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembuatan folder."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID admin pembuat folder.",
+          "maxLength": 128
+        }
+      },
+      "required": ["id", "bucketId", "parentId", "name", "path", "createdAt", "createdBy"]
+    },
+    "StorageFile": {
+      "title": "StorageFile",
+      "description": "Metadata file terunggah dengan penyimpanan biner hybrid (<= 700 KB di Firestore file_contents, > 700 KB di IndexedDB lokal).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik metadata file.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "description": "ID bucket tempat file tersimpan.",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "ID folder induk atau null jika di root bucket.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama file beserta ekstensi.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "size": {
+          "type": "number",
+          "description": "Ukuran file dalam byte (maks 25 MB)."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type tervalidasi.",
+          "maxLength": 150
+        },
+        "extension": {
+          "type": "string",
+          "enum": ["pdf", "docx", "xlsx", "jpg"],
+          "description": "Ekstensi file yang diizinkan."
+        },
+        "storageMode": {
+          "type": "string",
+          "enum": ["firestore", "indexeddb"],
+          "description": "Lokasi penyimpanan biner file (firestore <= 700 KB, indexeddb > 700 KB)."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Path hierarki logis file (buckets/{bucketId}/{folderPath}/{fileName}).",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Tersimpan"],
+          "description": "Status penyimpanan file."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp unggahan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembaruan terakhir."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "UID admin pengunggah file.",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "bucketId",
+        "folderId",
+        "name",
+        "size",
+        "mimeType",
+        "extension",
+        "storageMode",
+        "storagePath",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "uploadedBy"
+      ]
+    },
+    "FileContent": {
+      "title": "FileContent",
+      "description": "Konten Data URL Base64 di Firestore untuk file berukuran <= 700 KB.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik dokumen konten (sama dengan fileId).",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileId": {
+          "type": "string",
+          "description": "ID metadata file terkait di koleksi files.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "description": "ID bucket induk.",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type file.",
+          "maxLength": 150
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Konten file dalam format Data URL Base64.",
+          "maxLength": 1000000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembuatan konten."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "UID admin pengunggah file.",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "fileId",
+        "bucketId",
+        "mimeType",
+        "dataUrl",
+        "createdAt",
+        "uploadedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Profil pengguna Google dan peran RBAC (admin atau mahasiswa)."
+    },
+    "/buckets/{bucketId}": {
+      "schema": { "$ref": "#/entities/Bucket" },
+      "description": "Daftar cloud storage bucket institusi pendidikan."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Struktur folder bersarang dalam bucket."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/StorageFile" },
+      "description": "Metadata file terunggah dengan mode penyimpanan hybrid Firestore/IndexedDB."
+    },
+    "/file_contents/{fileId}": {
+      "schema": { "$ref": "#/entities/FileContent" },
+      "description": "Konten Data URL Base64 untuk file <= 700 KB agar dapat diakses lintas perangkat."
+    }
+  }
+}

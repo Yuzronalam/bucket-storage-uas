@@ -1,0 +1,6 @@
+{
+  "name": "Bucket Storage",
+  "description": "Simulasi penyimpanan cloud publik Obsidian Crimson Glass untuk institusi pendidikan dengan IndexedDB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
