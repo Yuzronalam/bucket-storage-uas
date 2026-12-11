@@ -148,7 +148,7 @@ export const MobileWorkspace: React.FC<MobileWorkspaceProps> = ({
               <Database className="h-4 w-4 text-white" />
             </div>
             <h1 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC]">
-              Bucket Storage
+              Bucket Storage by Agusto Yuzron Alam
             </h1>
           </div>
 

@@ -66,7 +66,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
             <div>
               <span className="font-display text-lg font-bold tracking-tight text-[#F8FAFC]">
-                Bucket Storage
+                Bucket Storage by Agusto Yuzron Alam
               </span>
               <p className="text-[11px] text-[#94A3B8]">
                 Repositori Cloud Institusi Pendidikan

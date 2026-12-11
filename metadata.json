@@ -1,5 +1,5 @@
 {
-  "name": "Bucket Storage",
+  "name": "Bucket Storage by Agusto Yuzron Alam",
   "description": "Simulasi penyimpanan cloud publik Obsidian Crimson Glass untuk institusi pendidikan dengan IndexedDB.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
